@@ -1,0 +1,512 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bumblebee AI</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐝</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" id="hljs-theme" href="vendor/github-dark.min.css">
+<script src="vendor/marked.min.js"></script>
+<script src="vendor/highlight.min.js"></script>
+<script src="vendor/purify.min.js"></script>
+<script src="vendor/jszip.min.js"></script>
+<style>
+:root, [data-theme="dark"] {
+  --bg:#212121; --side:#171717; --panel:#2f2f2f; --hover:#2a2a2a; --border:#3a3a3a;
+  --text:#ececec; --muted:#9b9b9b; --accent:#f5c518; --accent-text:#1a1a1a;
+  --user:#303030; --code:#0d0d0d; --danger:#ef4444; --hl:dark;
+}
+[data-theme="light"] {
+  --bg:#ffffff; --side:#f9f9f9; --panel:#f4f4f4; --hover:#ececec; --border:#e3e3e3;
+  --text:#0d0d0d; --muted:#6b6b6b; --accent:#d9a400; --accent-text:#ffffff;
+  --user:#f4f4f4; --code:#f6f8fa; --hl:light;
+}
+[data-theme="bee"] {
+  --bg:#14120b; --side:#0c0b07; --panel:#221e10; --hover:#2a2513; --border:#3d3517;
+  --text:#fff6d6; --muted:#b8a96a; --accent:#ffcc00; --accent-text:#14120b;
+  --user:#2b2410; --code:#0a0905; --hl:dark;
+}
+[data-theme="midnight"] {
+  --bg:#0f172a; --side:#0b1120; --panel:#1e293b; --hover:#1a2436; --border:#2b3a55;
+  --text:#e2e8f0; --muted:#8a9bb8; --accent:#60a5fa; --accent-text:#0b1120;
+  --user:#1e293b; --code:#020617; --hl:dark;
+}
+[data-theme="mint"] {
+  --bg:#f3faf6; --side:#e6f4ec; --panel:#ffffff; --hover:#d9eee2; --border:#c8e3d3;
+  --text:#11261b; --muted:#5b7a68; --accent:#10a37f; --accent-text:#ffffff;
+  --user:#dff2e7; --code:#ffffff; --hl:light;
+}
+[data-theme="rose"] {
+  --bg:#1c1418; --side:#140e11; --panel:#2a1e24; --hover:#30222a; --border:#43303a;
+  --text:#fbe9ef; --muted:#c094a6; --accent:#fb7185; --accent-text:#1c1418;
+  --user:#2e2028; --code:#0e0a0c; --hl:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:Inter,system-ui,sans-serif;font-size:15px}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+.app{display:flex;height:100dvh;overflow:hidden}
+
+/* Sidebar */
+.side{width:260px;flex-shrink:0;background:var(--side);display:flex;flex-direction:column;padding:10px;gap:6px;transition:margin .2s}
+.side.hidden{margin-left:-260px}
+.brand{display:flex;align-items:center;gap:10px;padding:8px 8px 12px;font-weight:700;font-size:17px}
+.brand .logo{width:30px;height:30px;border-radius:9px;background:var(--accent);display:grid;place-items:center;font-size:17px}
+.btn-new{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;font-weight:500}
+.btn-new:hover,.chat-item:hover{background:var(--hover)}
+.chats{flex:1;overflow-y:auto;margin-top:6px}
+.chats h6{margin:14px 10px 6px;color:var(--muted);font-size:12px;font-weight:500}
+.chat-item{display:flex;align-items:center;gap:6px;width:100%;text-align:left;padding:9px 10px;border-radius:9px;font-size:14px}
+.chat-item span{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.chat-item.active{background:var(--panel)}
+.chat-item .del{opacity:0;color:var(--muted);padding:0 4px}
+.chat-item:hover .del{opacity:1}
+.side-foot{border-top:1px solid var(--border);padding-top:8px;display:flex;flex-direction:column;gap:2px}
+
+/* Main */
+.main{flex:1;display:flex;flex-direction:column;min-width:0;position:relative}
+.top{height:54px;display:flex;align-items:center;gap:8px;padding:0 12px;flex-shrink:0}
+.icon-btn{width:38px;height:38px;border-radius:9px;display:grid;place-items:center;color:var(--muted)}
+.icon-btn:hover{background:var(--hover);color:var(--text)}
+.title{font-weight:600;font-size:17px}
+.title small{color:var(--muted);font-weight:400;font-size:13px;margin-left:6px}
+.mode{margin-left:auto;display:flex;background:var(--panel);border-radius:999px;padding:3px}
+.mode button{padding:6px 14px;border-radius:999px;font-size:13px;font-weight:500;color:var(--muted)}
+.mode button.on{background:var(--accent);color:var(--accent-text)}
+
+.scroll{flex:1;overflow-y:auto}
+.thread{max-width:780px;margin:0 auto;padding:16px 16px 40px}
+.msg{margin:22px 0;display:flex;gap:14px}
+.msg.user{justify-content:flex-end}
+.msg.user .bubble{background:var(--user);padding:10px 16px;border-radius:20px;max-width:80%;white-space:pre-wrap;word-wrap:break-word}
+.avatar{width:30px;height:30px;border-radius:50%;background:var(--accent);display:grid;place-items:center;flex-shrink:0;font-size:15px;margin-top:2px}
+.ai-body{flex:1;min-width:0;line-height:1.65}
+.ai-body p{margin:.5em 0}
+.ai-body h1,.ai-body h2,.ai-body h3{line-height:1.3;margin:1em 0 .4em}
+.ai-body a{color:var(--accent)}
+.ai-body code{font-family:"JetBrains Mono",monospace;font-size:.88em;background:var(--panel);padding:2px 5px;border-radius:5px}
+.ai-body table{border-collapse:collapse;display:block;overflow-x:auto}
+.ai-body th,.ai-body td{border:1px solid var(--border);padding:6px 10px}
+.codebox{margin:12px 0;border-radius:12px;overflow:hidden;border:1px solid var(--border);background:var(--code)}
+.codebox .bar{display:flex;justify-content:space-between;align-items:center;padding:6px 12px;background:var(--panel);font-size:12px;color:var(--muted)}
+.codebox .bar button{font-size:12px;color:var(--muted);padding:2px 6px;border-radius:6px}
+.codebox .bar button:hover{color:var(--text);background:var(--hover)}
+.codebox pre{margin:0;padding:14px;overflow-x:auto}
+.codebox pre code{background:none;padding:0;font-size:13px;line-height:1.55}
+.file-tag{font-family:"JetBrains Mono",monospace;font-size:13px;color:var(--accent);margin:18px 0 -4px}
+.actions{display:flex;gap:4px;margin-top:6px;flex-wrap:wrap}
+.actions button{display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:8px;font-size:13px;color:var(--muted)}
+.actions button:hover{background:var(--hover);color:var(--text)}
+.actions .zip{background:var(--accent);color:var(--accent-text);font-weight:600}
+.actions .zip:hover{background:var(--accent);color:var(--accent-text);filter:brightness(1.08)}
+.cursor::after{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--text);margin-left:4px;animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.25}}
+.stats{font-size:12px;color:var(--muted);margin-top:4px}
+
+/* Empty state */
+.hero{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;text-align:center}
+.hero .big{font-size:52px;margin-bottom:6px}
+.hero h1{font-size:28px;margin:6px 0 24px;font-weight:600}
+.chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:640px;width:100%}
+.chip{text-align:left;padding:14px;border:1px solid var(--border);border-radius:14px;font-size:14px;color:var(--muted)}
+.chip b{display:block;color:var(--text);font-weight:500;margin-bottom:2px}
+.chip:hover{background:var(--hover)}
+
+/* Composer */
+.composer{padding:0 16px 16px}
+.box{max-width:780px;margin:0 auto;background:var(--panel);border-radius:26px;padding:10px 10px 10px 18px;display:flex;align-items:flex-end;gap:8px;border:1px solid var(--border)}
+.box textarea{flex:1;background:none;border:0;outline:0;color:var(--text);font:inherit;resize:none;max-height:240px;padding:8px 0;line-height:1.5}
+.send{width:38px;height:38px;border-radius:50%;background:var(--text);color:var(--bg);display:grid;place-items:center;flex-shrink:0}
+.send:disabled{opacity:.3;cursor:default}
+.hint{text-align:center;font-size:12px;color:var(--muted);margin-top:8px}
+
+/* Modal */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
+.overlay.open{display:flex}
+.modal{background:var(--bg);border:1px solid var(--border);border-radius:18px;width:100%;max-width:520px;max-height:90dvh;overflow-y:auto;padding:22px}
+.modal h2{margin:0 0 16px;font-size:19px}
+.modal label{display:block;font-size:13px;color:var(--muted);margin:16px 0 6px}
+.modal textarea,.modal input{width:100%;background:var(--panel);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:10px;font:inherit;outline:0}
+.modal textarea{min-height:140px;resize:vertical}
+.themes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.theme-opt{border:2px solid var(--border);border-radius:12px;padding:10px;font-size:13px;display:flex;align-items:center;gap:8px}
+.theme-opt.on{border-color:var(--accent)}
+.theme-opt i{width:18px;height:18px;border-radius:50%;flex-shrink:0}
+.modal .row{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
+.pbtn{background:var(--accent);color:var(--accent-text);padding:9px 18px;border-radius:10px;font-weight:600}
+.sbtn{padding:9px 14px;border-radius:10px;color:var(--muted)}
+.sbtn:hover{background:var(--hover)}
+.toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:8px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:60}
+.toast.show{opacity:1}
+
+@media (max-width:760px){
+  .side{position:fixed;z-index:40;height:100%;box-shadow:0 0 30px rgba(0,0,0,.4)}
+  .chips{grid-template-columns:1fr}
+  .chip:nth-child(n+3){display:none}
+  .title small{display:none}
+  .themes{grid-template-columns:repeat(2,1fr)}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side" id="side">
+    <div class="brand"><div class="logo">🐝</div>Bumblebee AI</div>
+    <button class="btn-new" id="newChat">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+      Новый чат
+    </button>
+    <div class="chats" id="chats"></div>
+    <div class="side-foot">
+      <button class="btn-new" id="openSettings">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+        Настройки и темы
+      </button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="top">
+      <button class="icon-btn" id="toggleSide" title="Меню">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg>
+      </button>
+      <div class="title">Bumblebee AI<small id="modelName"></small></div>
+      <div class="mode">
+        <button id="modeChat" class="on">💬 Чат</button>
+        <button id="modeCode">⌨️ Код</button>
+      </div>
+    </header>
+
+    <div class="scroll" id="scroll"><div class="thread" id="thread"></div></div>
+
+    <div class="composer">
+      <div class="box">
+        <textarea id="input" rows="1" placeholder="Спросите Bumblebee…"></textarea>
+        <button class="send" id="send" disabled title="Отправить">
+          <svg id="sendIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+        </button>
+      </div>
+      <div class="hint" id="hint">Bumblebee может ошибаться. Проверяйте важную информацию.</div>
+    </div>
+  </main>
+</div>
+
+<div class="overlay" id="settings">
+  <div class="modal">
+    <h2>Настройки</h2>
+    <label>Тема</label>
+    <div class="themes" id="themes"></div>
+    <label>Системный промпт (ваши инструкции для ассистента)</label>
+    <textarea id="promptInput" placeholder="Например: Ты Bumblebee, общаешься дерзко и с юмором, всегда отвечаешь кратко…"></textarea>
+    <div class="row">
+      <button class="sbtn" id="clearAll">Удалить все чаты</button>
+      <button class="sbtn" id="closeSettings">Отмена</button>
+      <button class="pbtn" id="saveSettings">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="passModal">
+  <div class="modal">
+    <h2>🐝 Вход в Bumblebee AI</h2>
+    <label>Пароль доступа</label>
+    <input type="password" id="passInput" autocomplete="current-password">
+    <div class="row"><button class="pbtn" id="passBtn">Войти</button></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("bb_" + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("bb_" + k, JSON.stringify(v)); } catch {} },
+};
+
+const THEMES = [
+  ["dark", "Тёмная", "#212121"], ["light", "Светлая", "#ffffff"], ["bee", "Пчела", "#ffcc00"],
+  ["midnight", "Полночь", "#60a5fa"], ["mint", "Мята", "#10a37f"], ["rose", "Роза", "#fb7185"],
+];
+
+let chats = store.get("chats", []);
+let currentId = store.get("current", null);
+let mode = store.get("mode", "chat");
+let theme = store.get("theme", "dark");
+let customPrompt = store.get("prompt", "");
+let password = store.get("pass", "");
+let controller = null;
+
+/* ---------- Темы ---------- */
+function applyTheme(t) {
+  theme = t;
+  document.documentElement.dataset.theme = t;
+  const light = getComputedStyle(document.documentElement).getPropertyValue("--hl").trim() === "light";
+  $("hljs-theme").href = `vendor/${light ? "github" : "github-dark"}.min.css`;
+}
+function renderThemes(sel) {
+  $("themes").innerHTML = THEMES.map(([id, name, c]) =>
+    `<button class="theme-opt ${id === sel ? "on" : ""}" data-t="${id}"><i style="background:${c};border:1px solid #8884"></i>${name}</button>`).join("");
+  $("themes").querySelectorAll("button").forEach((b) => b.onclick = () => { renderThemes(b.dataset.t); applyTheme(b.dataset.t); });
+}
+
+/* ---------- Markdown ---------- */
+marked.setOptions({ gfm: true, breaks: false });
+function esc(s) { return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+const renderer = new marked.Renderer();
+renderer.code = (code, lang) => {
+  const l = (lang || "").split(/\s/)[0];
+  let html;
+  try { html = l && hljs.getLanguage(l) ? hljs.highlight(code, { language: l }).value : hljs.highlightAuto(code).value; }
+  catch { html = esc(code); }
+  const lines = code.split("\n").length;
+  return `<div class="codebox"><div class="bar"><span>${esc(l || "code")} · ${lines} стр.</span><button data-copy>Копировать</button></div><pre><code class="hljs">${html}</code></pre></div>`;
+};
+/* Разбор ответа на текст + файлы. Один парсер и для показа, и для ZIP. */
+function parseSections(text) {
+  const parts = text.split(/^### FILE:[ \t]*/m);
+  const pre = parts.shift();
+  const files = [];
+  for (const part of parts) {
+    const nl = part.indexOf("\n");
+    const name = (nl < 0 ? part : part.slice(0, nl)).trim().replace(/^[`*]+|[`*]+$/g, "").replace(/^\/+/, "");
+    const body = nl < 0 ? "" : part.slice(nl + 1);
+    const open = body.match(/^\s*(`{3,}|~{3,})([^\n]*)\n/);
+    if (!name || !open) { files.push({ name, raw: body }); continue; }
+    const fence = open[1], lang = open[2].trim().split(/\s/)[0];
+    const rest = body.slice(open[0].length);
+    // берём до ПОСЛЕДНЕЙ закрывающей ограды в секции (README с вложенным кодом не ломается)
+    const re = new RegExp("^" + fence.replace(/[`~]/g, "\\$&") + "[ \\t]*$", "gm");
+    let last = -1, lastEnd = -1, m;
+    while ((m = re.exec(rest))) { last = m.index; lastEnd = m.index + m[0].length; }
+    const content = last >= 0 ? rest.slice(0, last) : rest;
+    files.push({ name, lang, content: content.replace(/\n$/, ""), after: last >= 0 ? rest.slice(lastEnd) : "" });
+  }
+  return { pre, files };
+}
+function codeBox(code, lang, title) {
+  let html;
+  try { html = lang && hljs.getLanguage(lang) ? hljs.highlight(code, { language: lang }).value : esc(code); }
+  catch { html = esc(code); }
+  const lines = code.split("\n").length;
+  return `<div class="codebox"><div class="bar"><span>${esc(title || lang || "code")} · ${lines} стр.</span><button data-copy>Копировать</button></div><pre><code class="hljs">${html}</code></pre></div>`;
+}
+function md(text) {
+  const { pre, files } = parseSections(text);
+  let out = marked.parse(pre, { renderer });
+  for (const f of files) {
+    out += `<div class="file-tag">📄 ${esc(f.name)}</div>`;
+    if (f.raw != null) { out += marked.parse(f.raw, { renderer }); continue; }
+    out += codeBox(f.content, f.lang, f.lang);
+    if (f.after.trim()) out += marked.parse(f.after, { renderer });
+  }
+  return DOMPurify.sanitize(out, { ADD_ATTR: ["data-copy"] });
+}
+
+/* ---------- Файлы → ZIP ---------- */
+function extractFiles(text) {
+  const map = new Map(); // если файл встречается дважды — берём последнюю версию
+  for (const f of parseSections(text).files) if (f.raw == null && f.name) map.set(f.name, f.content + "\n");
+  return [...map].map(([name, content]) => ({ name, content }));
+}
+async function downloadZip(text, title) {
+  const files = extractFiles(text);
+  if (!files.length) return toast("Файлы не найдены");
+  const zip = new JSZip();
+  files.forEach((f) => zip.file(f.name, f.content));
+  const blob = await zip.generateAsync({ type: "blob", compression: "DEFLATE" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = (title || "project").replace(/[^\wа-яё-]+/gi, "_").slice(0, 40) + ".zip";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast(`ZIP скачан: ${files.length} файлов`);
+}
+
+/* ---------- Чаты ---------- */
+const cur = () => chats.find((c) => c.id === currentId);
+function save() { store.set("chats", chats); store.set("current", currentId); }
+function newChat() { currentId = null; save(); renderAll(); $("input").focus(); if (innerWidth < 760) $("side").classList.add("hidden"); }
+
+function renderChatList() {
+  const el = $("chats");
+  if (!chats.length) { el.innerHTML = ""; return; }
+  el.innerHTML = "<h6>Чаты</h6>" + chats.map((c) =>
+    `<div class="chat-item ${c.id === currentId ? "active" : ""}" data-id="${c.id}" role="button" tabindex="0"><span>${esc(c.title)}</span><button class="del" data-del="${c.id}" title="Удалить">✕</button></div>`).join("");
+  el.querySelectorAll(".chat-item").forEach((b) => b.onclick = (e) => {
+    if (e.target.dataset.del) {
+      chats = chats.filter((c) => c.id !== e.target.dataset.del);
+      if (currentId === e.target.dataset.del) currentId = null;
+      save(); renderAll(); return;
+    }
+    currentId = b.dataset.id; save(); renderAll();
+    if (innerWidth < 760) $("side").classList.add("hidden");
+  });
+}
+
+function aiMsgHTML(m, i, streaming) {
+  const files = !streaming ? extractFiles(m.content) : [];
+  const lines = m.content.split("\n").length;
+  return `<div class="msg ai"><div class="avatar">🐝</div><div class="ai-body">
+    <div class="content ${streaming ? "cursor" : ""}">${md(m.content)}</div>
+    ${streaming ? "" : `<div class="actions">
+      ${files.length ? `<button class="zip" data-zip="${i}">📦 Скачать ZIP (${files.length} ${plural(files.length, "файл", "файла", "файлов")})</button>` : ""}
+      <button data-copymsg="${i}">📋 Копировать</button>
+      <button data-regen="${i}">🔄 Заново</button>
+    </div>${files.length ? `<div class="stats">${lines.toLocaleString("ru")} строк в ответе</div>` : ""}`}
+  </div></div>`;
+}
+function plural(n, a, b, c) { const m10 = n % 10, m100 = n % 100; return m10 === 1 && m100 !== 11 ? a : m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20) ? b : c; }
+
+function renderThread() {
+  const c = cur(), t = $("thread");
+  if (!c || !c.messages.length) {
+    t.innerHTML = `<div class="hero"><div class="big">🐝</div><h1>${mode === "code" ? "Что напишем?" : "Чем могу помочь?"}</h1><div class="chips">
+      ${(mode === "code" ? [
+        ["Telegram-бот", "на Python с кнопками и базой данных"],
+        ["Сайт-портфолио", "HTML, CSS, JS — полный проект"],
+        ["Игра «Змейка»", "на JavaScript в браузере"],
+        ["REST API", "на Node.js + Express с авторизацией"],
+      ] : [
+        ["Объясни", "как работает нейросеть простыми словами"],
+        ["Придумай", "идеи для своего стартапа"],
+        ["Помоги", "написать текст поста"],
+        ["Переведи", "текст на английский"],
+      ]).map(([a, b]) => `<button class="chip" data-q="${esc(a + " " + b)}"><b>${a}</b>${b}</button>`).join("")}
+    </div></div>`;
+    t.querySelectorAll(".chip").forEach((b) => b.onclick = () => { $("input").value = b.dataset.q; send(); });
+    t.parentElement.style.height = "";
+    return;
+  }
+  t.innerHTML = c.messages.map((m, i) => m.role === "user"
+    ? `<div class="msg user"><div class="bubble">${esc(m.content)}</div></div>`
+    : aiMsgHTML(m, i, false)).join("");
+}
+
+function renderAll() {
+  renderChatList(); renderThread();
+  $("modeChat").classList.toggle("on", mode === "chat");
+  $("modeCode").classList.toggle("on", mode === "code");
+  $("input").placeholder = mode === "code" ? "Опишите проект — Bumblebee напишет весь код и упакует в ZIP…" : "Спросите Bumblebee…";
+  scrollDown(true);
+}
+function scrollDown(force) {
+  const s = $("scroll");
+  if (force || s.scrollHeight - s.scrollTop - s.clientHeight < 160) s.scrollTop = s.scrollHeight;
+}
+
+/* ---------- Отправка ---------- */
+async function send(regenFrom) {
+  if (controller) { controller.abort(); return; }
+  let c = cur();
+  if (regenFrom == null) {
+    const text = $("input").value.trim();
+    if (!text) return;
+    if (!c) {
+      c = { id: Date.now().toString(36), title: text.slice(0, 40), messages: [] };
+      chats.unshift(c); currentId = c.id;
+    }
+    c.messages.push({ role: "user", content: text });
+    $("input").value = ""; autosize();
+  } else {
+    c.messages = c.messages.slice(0, regenFrom);
+  }
+  save(); renderAll();
+
+  const t = $("thread");
+  const holder = document.createElement("div");
+  holder.innerHTML = aiMsgHTML({ content: "" }, -1, true);
+  t.appendChild(holder);
+  const contentEl = holder.querySelector(".content");
+  scrollDown(true);
+
+  controller = new AbortController();
+  setSending(true);
+  let answer = "", pending = false;
+  const paint = () => { pending = false; contentEl.innerHTML = md(answer); scrollDown(); };
+
+  try {
+    const r = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-access-password": password },
+      body: JSON.stringify({ messages: c.messages, mode, customPrompt }),
+      signal: controller.signal,
+    });
+    if (r.status === 401) { $("passModal").classList.add("open"); throw new Error("Нужен пароль"); }
+    if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || "Ошибка сервера " + r.status); }
+    const reader = r.body.getReader(), dec = new TextDecoder();
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      answer += dec.decode(value, { stream: true });
+      if (!pending) { pending = true; requestAnimationFrame(paint); }
+    }
+  } catch (e) {
+    if (e.name !== "AbortError") answer += (answer ? "\n\n" : "") + "⚠️ " + e.message;
+  }
+  controller = null;
+  setSending(false);
+  if (answer) c.messages.push({ role: "assistant", content: answer });
+  save(); renderThread(); scrollDown();
+}
+
+function setSending(on) {
+  $("sendIcon").innerHTML = on ? '<rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/>' : '<path d="M12 19V5M5 12l7-7 7 7"/>';
+  $("send").disabled = !on && !$("input").value.trim();
+}
+function autosize() {
+  const i = $("input"); i.style.height = "auto"; i.style.height = Math.min(i.scrollHeight, 240) + "px";
+  if (!controller) $("send").disabled = !i.value.trim();
+}
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 1800); }
+function copy(text) { navigator.clipboard.writeText(text).then(() => toast("Скопировано")); }
+
+/* ---------- События ---------- */
+$("input").addEventListener("input", autosize);
+$("input").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!controller) send(); } });
+$("send").onclick = () => send();
+$("newChat").onclick = newChat;
+$("toggleSide").onclick = () => $("side").classList.toggle("hidden");
+$("modeChat").onclick = () => { mode = "chat"; store.set("mode", mode); renderAll(); };
+$("modeCode").onclick = () => { mode = "code"; store.set("mode", mode); renderAll(); };
+
+$("thread").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  const c = cur();
+  if (b.hasAttribute("data-copy")) copy(b.closest(".codebox").querySelector("code").innerText);
+  if (b.dataset.copymsg) copy(c.messages[b.dataset.copymsg].content);
+  if (b.dataset.zip) downloadZip(c.messages[b.dataset.zip].content, c.title);
+  if (b.dataset.regen) send(+b.dataset.regen);
+});
+
+$("openSettings").onclick = () => { $("promptInput").value = customPrompt; renderThemes(theme); $("settings").dataset.prev = theme; $("settings").classList.add("open"); };
+$("closeSettings").onclick = () => { applyTheme($("settings").dataset.prev); $("settings").classList.remove("open"); };
+$("saveSettings").onclick = () => {
+  customPrompt = $("promptInput").value; store.set("prompt", customPrompt); store.set("theme", theme);
+  $("settings").classList.remove("open"); toast("Сохранено");
+};
+$("clearAll").onclick = () => { if (confirm("Удалить все чаты?")) { chats = []; currentId = null; save(); renderAll(); $("settings").classList.remove("open"); } };
+$("passBtn").onclick = async () => {
+  password = $("passInput").value;
+  const r = await fetch("/api/check", { method: "POST", headers: { "x-access-password": password } });
+  if (r.ok) { store.set("pass", password); $("passModal").classList.remove("open"); toast("Добро пожаловать 🐝"); }
+  else toast("Неверный пароль");
+};
+$("passInput").addEventListener("keydown", (e) => { if (e.key === "Enter") $("passBtn").click(); });
+
+/* ---------- Старт ---------- */
+applyTheme(theme);
+if (innerWidth < 760) $("side").classList.add("hidden");
+renderAll();
+fetch("/api/config").then((r) => r.json()).then(async (cfg) => {
+  $("modelName").textContent = "· " + cfg.model;
+  if (!cfg.hasKey) $("hint").textContent = "⚠️ На сервере не задан API_KEY — добавьте его в настройках Render.";
+  if (cfg.needsPassword) {
+    const r = await fetch("/api/check", { method: "POST", headers: { "x-access-password": password } });
+    if (!r.ok) $("passModal").classList.add("open");
+  }
+}).catch(() => {});
+</script>
+</body>
+</html>
