@@ -4,9 +4,10 @@ const express = require("express");
 const path = require("path");
 
 const PORT = process.env.PORT || 3000;
-const API_BASE = (process.env.API_BASE || "https://generativelanguage.googleapis.com/v1beta/openai").replace(/\/$/, "");
 const API_KEY = process.env.API_KEY || "";
-const MODEL = process.env.MODEL || "gemini-2.5-flash";
+// Без ключа — бесплатный Pollinations (ключ не нужен). С ключом — Gemini.
+const API_BASE = (process.env.API_BASE || (API_KEY ? "https://generativelanguage.googleapis.com/v1beta/openai" : "https://text.pollinations.ai/openai")).replace(/\/$/, "");
+const MODEL = process.env.MODEL || (API_KEY ? "gemini-2.5-flash" : "openai");
 const MAX_TOKENS = parseInt(process.env.MAX_TOKENS || "65536", 10);
 const MAX_CONTINUES = parseInt(process.env.MAX_CONTINUES || "10", 10); // авто-продолжение длинного кода
 const ACCESS_PASSWORD = process.env.ACCESS_PASSWORD || "";
@@ -38,7 +39,7 @@ function checkAuth(req, res) {
 }
 
 app.get("/api/config", (req, res) => {
-  res.json({ model: MODEL, needsPassword: !!ACCESS_PASSWORD, hasKey: !!API_KEY });
+  res.json({ model: MODEL, needsPassword: !!ACCESS_PASSWORD, hasKey: true });
 });
 
 app.post("/api/check", (req, res) => {
@@ -48,8 +49,8 @@ app.post("/api/check", (req, res) => {
 async function streamOnce(messages, onText) {
   const r = await fetch(`${API_BASE}/chat/completions`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${API_KEY}` },
-    body: JSON.stringify({ model: MODEL, messages, stream: true, max_tokens: MAX_TOKENS }),
+    headers: API_KEY ? { "Content-Type": "application/json", Authorization: `Bearer ${API_KEY}` } : { "Content-Type": "application/json" },
+    body: JSON.stringify({ model: MODEL, messages, stream: true, ...(API_KEY ? { max_tokens: MAX_TOKENS } : {}) }),
   });
   if (!r.ok) {
     const t = await r.text();
@@ -84,7 +85,6 @@ async function streamOnce(messages, onText) {
 
 app.post("/api/chat", async (req, res) => {
   if (!checkAuth(req, res)) return;
-  if (!API_KEY) return res.status(500).json({ error: "На сервере не задан API_KEY (добавьте его в Environment на Render)." });
 
   const { messages = [], mode = "chat", customPrompt = "" } = req.body || {};
   let system = BASE_PROMPT;
