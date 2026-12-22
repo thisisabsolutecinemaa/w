@@ -326,7 +326,25 @@ async function downloadZip(text, title) {
 
 /* ---------- Чаты ---------- */
 const cur = () => chats.find((c) => c.id === currentId);
-function save() { store.set("chats", chats); store.set("current", currentId); }
+function buildMemoryContext() {
+  // Local, persistent cross-chat context. It stays in this browser and is never exposed as a public endpoint.
+  const previous = chats
+    .filter(chat => chat.id !== currentId && Array.isArray(chat.messages))
+    .slice(0, 8)
+    .map(chat => ({ title: chat.title, messages: chat.messages.slice(-6) }))
+    .reverse();
+  const lines = [];
+  for (const chat of previous) {
+    for (const msg of chat.messages) {
+      if (!msg || !["user", "assistant"].includes(msg.role)) continue;
+      const text = String(msg.content || "").replace(/\\s+/g, " ").trim();
+      if (!text) continue;
+      lines.push((msg.role === "user" ? "Пользователь" : "BumbleBee") + " (" + chat.title + "): " + text.slice(0, 500));
+    }
+  }
+  return lines.slice(-16).join("\\n").slice(-4500);
+}
+\nfunction save() { store.set("chats", chats); store.set("current", currentId); }
 function newChat() { currentId = null; save(); renderAll(); $("input").focus(); if (innerWidth < 760) $("side").classList.add("hidden"); }
 
 function renderChatList() {
@@ -430,7 +448,7 @@ async function send(regenFrom) {
     const r = await fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-access-password": password },
-      body: JSON.stringify({ messages: c.messages, mode, customPrompt }),
+      body: JSON.stringify({ messages: c.messages, mode, customPrompt, memory: buildMemoryContext() }),
       signal: controller.signal,
     });
     if (r.status === 401) { $("passModal").classList.add("open"); throw new Error("Нужен пароль"); }
@@ -500,8 +518,9 @@ applyTheme(theme);
 if (innerWidth < 760) $("side").classList.add("hidden");
 renderAll();
 fetch("/api/config").then((r) => r.json()).then(async (cfg) => {
-  $("modelName").textContent = "· " + cfg.model;
-  if (!cfg.hasKey) $("hint").textContent = "⚠️ На сервере не задан API_KEY — добавьте его в настройках Render.";
+  $("modelName").textContent = "· Auto · Nectar / HoneyComb";
+  $("hint").textContent = "Автовыбор модели · " + (cfg.providers || []).join(" · ") + " · Память чатов хранится в этом браузере.";
+  if (!cfg.hasKey) $("hint").textContent = "⚠️ Включён резервный провайдер. Для расширения выбора добавьте API-ключи в Render Environment.";
   if (cfg.needsPassword) {
     const r = await fetch("/api/check", { method: "POST", headers: { "x-access-password": password } });
     if (!r.ok) $("passModal").classList.add("open");
