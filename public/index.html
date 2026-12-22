@@ -185,7 +185,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
     <div class="composer">
       <div class="box">
         <textarea id="input" rows="1" placeholder="Спросите Bumblebee…"></textarea>
-        <div class="composer-tools"><select class="model-select" id="modelSelect" aria-label="Профиль BumbleBee"><option value="nectar">Bumblebee Нектар v1.5</option><option value="honeycomb">Bumblebee Соты v2.1</option><option value="hivemind">Bumblebee Пасека v3.0</option><option value="atlas">Bumblebee Прополис v1.0</option><option value="cipher">Bumblebee Воск v1.0</option><option value="oracle">Bumblebee Пыльца v1.0</option><option value="pixel">Bumblebee Матка v1.0</option><option value="echo">Bumblebee Мёд v1.0</option></select></div>
+        <div class="composer-tools"><select class="model-select" id="modelSelect" aria-label="Профиль BumbleBee"><option value="nectar">Bumblebee Nectar v1.5</option><option value="honeycomb">Bumblebee Honeycomb v2.1</option><option value="hivemind">Bumblebee Beehive v3.0</option><option value="atlas">Bumblebee Propolis v1.0</option><option value="cipher">Bumblebee Beeswax v1.0</option><option value="oracle">Bumblebee Pollen v1.0</option><option value="pixel">Bumblebee Queen v1.0</option><option value="echo">Bumblebee Honey v1.0</option></select></div>
         <button class="send" id="send" disabled title="Отправить">
           <svg id="sendIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
         </button>
@@ -492,7 +492,7 @@ $("input").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shif
 $("send").onclick = () => send();
 $("newChat").onclick = newChat;
 $("toggleSide").onclick = () => $("side").classList.toggle("hidden");
-$("modelSelect").onchange = () => { profile = $("modelSelect").value; store.set("profile", profile); const names = {"nectar":"Bumblebee Нектар v1.5","honeycomb":"Bumblebee Соты v2.1","hivemind":"Bumblebee Пасека v3.0","atlas":"Bumblebee Прополис v1.0","cipher":"Bumblebee Воск v1.0","oracle":"Bumblebee Пыльца v1.0","pixel":"Bumblebee Матка v1.0","echo":"Bumblebee Мёд v1.0"}; $("modelName").textContent = "· " + names[profile]; };
+$("modelSelect").onchange = () => { profile = $("modelSelect").value; store.set("profile", profile); const names = {"nectar":"Bumblebee Nectar v1.5","honeycomb":"Bumblebee Honeycomb v2.1","hivemind":"Bumblebee Beehive v3.0","atlas":"Bumblebee Propolis v1.0","cipher":"Bumblebee Beeswax v1.0","oracle":"Bumblebee Pollen v1.0","pixel":"Bumblebee Queen v1.0","echo":"Bumblebee Honey v1.0"}; $("modelName").textContent = "· " + names[profile]; };
 $("modeChat").onclick = () => { mode = "chat"; store.set("mode", mode); renderAll(); };
 $("modeCode").onclick = () => { mode = "code"; store.set("mode", mode); renderAll(); };
 
@@ -525,7 +525,7 @@ applyTheme(theme);
 if (innerWidth < 760) $("side").classList.add("hidden");
 renderAll();
 fetch("/api/config").then((r) => r.json()).then(async (cfg) => {
-  const names = {"nectar":"Bumblebee Нектар v1.5","honeycomb":"Bumblebee Соты v2.1","hivemind":"Bumblebee Пасека v3.0","atlas":"Bumblebee Прополис v1.0","cipher":"Bumblebee Воск v1.0","oracle":"Bumblebee Пыльца v1.0","pixel":"Bumblebee Матка v1.0","echo":"Bumblebee Мёд v1.0"};
+  const names = {"nectar":"Bumblebee Nectar v1.5","honeycomb":"Bumblebee Honeycomb v2.1","hivemind":"Bumblebee Beehive v3.0","atlas":"Bumblebee Propolis v1.0","cipher":"Bumblebee Beeswax v1.0","oracle":"Bumblebee Pollen v1.0","pixel":"Bumblebee Queen v1.0","echo":"Bumblebee Honey v1.0"};
   $("modelSelect").value = profile;
   $("modelName").textContent = "· " + names[profile];
   if (cfg.needsPassword) {
