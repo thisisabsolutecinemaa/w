@@ -37,7 +37,7 @@ function checkAuth(req, res) {
 
 const providers = [];
 function addProvider(name, base, key, nectarModel, honeycombModel, extraHeaders = {}) {
-  if (!key) return;
+  if (!key || !base || !nectarModel || !honeycombModel) return;
   providers.push({ name, base: base.replace(/\/$/, ""), key, models: { nectar: nectarModel, honeycomb: honeycombModel }, extraHeaders });
 }
 
