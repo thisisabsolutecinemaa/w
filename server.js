@@ -128,10 +128,11 @@ async function refreshFreeCatalog(force = false) {
     freeCatalog = (payload.data || [])
       .filter(m => {
         const p = m.pricing || {};
-        const free = Number(p.prompt) === 0 && Number(p.completion) === 0;
+        const free = m.id.endsWith(":free") || (Number(p.prompt) === 0 && Number(p.completion) === 0);
+        const openWeight = m.is_open_weight === true;
         const modalities = m.architecture && m.architecture.input_modalities || [];
         const textCapable = !modalities.length || modalities.includes("text");
-        return free && textCapable && m.id && !/embedding|rerank|moderation|tts|transcription|audio|toolcall|decider|raven/i.test(m.id);
+        return free && openWeight && textCapable && m.id && !/embedding|rerank|moderation|tts|transcription|audio|toolcall|decider|raven/i.test(m.id);
       })
       .slice(0, MAX_ROUTED_MODELS)
       .map(m => ({ id: m.id, name: m.name || m.id, context: m.context_length || null }));
