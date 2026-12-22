@@ -292,7 +292,7 @@ app.post("/api/chat", async (req, res) => {
   const errors = [];
 
   try {
-    for (const candidate of candidates) {
+    for (const candidate of candidates.slice(0, 4)) {
       if (aborted) break;
       const { provider, model } = candidate;
       if (!model || !provider.base) continue;
