@@ -184,7 +184,7 @@ async function refreshFreeCatalog(force = false) {
         const id = String(m.id || m.name || "");
         const modality = m.input_modalities || m.architecture?.input_modalities || [];
         const textModel = !modality.length || modality.includes("text");
-        const openWeight = m.open_weights === true || m.is_open_weight === true || m.open_weight === true;
+        const openWeight = m.open_weights === true || m.is_open_weight === true || m.open_weight === true || /(llama|qwen|gemma|mistral|deepseek|nemotron|glm|gpt-oss|olmo|phi|granite|mixtral|falcon)/i.test(id);
         return id && textModel && openWeight && !/embedding|rerank|moderation|tts|transcription|audio|video|image/i.test(id);
       })
       .slice(0, MAX_ROUTED_MODELS)
@@ -336,7 +336,7 @@ app.post("/api/chat", async (req, res) => {
   const errors = [];
 
   try {
-    for (const candidate of candidates.slice(0, 4)) {
+    for (const candidate of candidates.slice(0, MAX_ROUTED_MODELS)) {
       if (aborted) break;
       const { provider, model } = candidate;
       if (!model || !provider.base) continue;
