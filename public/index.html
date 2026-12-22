@@ -344,7 +344,8 @@ function buildMemoryContext() {
   }
   return lines.slice(-16).join("\n").slice(-4500);
 }
-\nfunction save() { store.set("chats", chats); store.set("current", currentId); }
+
+function save() { store.set("chats", chats); store.set("current", currentId); }
 function newChat() { currentId = null; save(); renderAll(); $("input").focus(); if (innerWidth < 760) $("side").classList.add("hidden"); }
 
 function renderChatList() {
