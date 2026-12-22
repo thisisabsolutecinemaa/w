@@ -167,40 +167,32 @@ function chooseProfile(messages, mode, requested = "auto") {
   return "nectar";
 }
 
-const SEED_FREE_MODELS = [
-  { id: "nvidia/nemotron-3.5-super-vl:free", name: "NVIDIA Nemotron 3.5 Super VL", context: 1000000 },
-  { id: "nvidia/nemotron-3-ultra-550b-a55b:free", name: "NVIDIA Nemotron 3 Ultra", context: 1000000 },
-  { id: "nvidia/nemotron-3.5-lightning:free", name: "NVIDIA Nemotron 3.5 Lightning", context: 1000000 },
-  { id: "recursive/flint-v1.1:free", name: "Recursive Flint 1.1", context: 262144 },
-  { id: "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", name: "NVIDIA Nemotron 3 Nano Omni", context: 262144 },
-  { id: "prime-intellect/intellect-4:free", name: "Prime Intellect INTELLECT-4", context: 1048576 },
-  { id: "z-ai/glm-5.3:free", name: "Z.ai GLM 5.3", context: 1048576 },
-  { id: "liquid/lfm-3-1.7b:free", name: "LiquidAI LFM3-1.7B", context: 262144 },
-  { id: "google/gemma-4-26b-a4b-it:free", name: "Google Gemma 4 26B A4B", context: 262144 },
-  { id: "google/gemma-4-31b-it:free", name: "Google Gemma 4 31B", context: 262144 }
-];
-let freeCatalog = [...SEED_FREE_MODELS];
+let freeCatalog = [];
 let freeCatalogUpdated = 0;
 async function refreshFreeCatalog(force = false) {
   if (!force && Date.now() - freeCatalogUpdated < 10 * 60 * 1000) return freeCatalog;
   try {
-    const response = await fetch("https://openrouter.ai/api/v1/models");
-    if (!response.ok) throw new Error("catalog HTTP " + response.status);
+    // Public metadata endpoint: catalog discovery itself does not require a credential.
+    const response = await fetch("https://gen.pollinations.ai/text/models?free=true&limit=100", {
+      headers: { "Accept": "application/json" }
+    });
+    if (!response.ok) throw new Error("public catalog HTTP " + response.status);
     const payload = await response.json();
-    const liveCatalog = (payload.data || [])
+    const rows = Array.isArray(payload) ? payload : (payload.data || payload.models || []);
+    freeCatalog = rows
       .filter(m => {
-        const p = m.pricing || {};
-        const free = m.id.endsWith(":free") || (Number(p.prompt) === 0 && Number(p.completion) === 0);
-        const openWeight = m.is_open_weight === true;
-        const modalities = m.architecture && m.architecture.input_modalities || [];
-        const textCapable = !modalities.length || modalities.includes("text");
-        return free && openWeight && textCapable && m.id && !/embedding|rerank|moderation|tts|transcription|audio|toolcall|decider|raven/i.test(m.id);
+        const id = String(m.id || m.name || "");
+        const modality = m.input_modalities || m.architecture?.input_modalities || [];
+        const textModel = !modality.length || modality.includes("text");
+        const openWeight = m.open_weights === true || m.is_open_weight === true || m.open_weight === true;
+        return id && textModel && openWeight && !/embedding|rerank|moderation|tts|transcription|audio|video|image/i.test(id);
       })
       .slice(0, MAX_ROUTED_MODELS)
-      .map(m => ({ id: m.id, name: m.name || m.id, context: m.context_length || null }));
-    freeCatalog = liveCatalog.length ? liveCatalog : [...SEED_FREE_MODELS];
+      .map(m => ({ id: m.id || m.name, name: m.name || m.id, context: m.context_length || null }));
     freeCatalogUpdated = Date.now();
-  } catch (e) { console.warn("Free model catalog refresh:", e.message); }
+  } catch (e) {
+    console.warn("Public model catalog refresh:", e.message);
+  }
   return freeCatalog;
 }
 
@@ -218,7 +210,7 @@ function scoreModel(model, profile, text) {
 function orderedCandidates(profile, text) {
   const candidates = [];
   for (const provider of providers) {
-    const model = provider.models[profile];
+    const model = provider.models[profile] || (["honeycomb","atlas","cipher","oracle"].includes(profile) ? provider.models.honeycomb : provider.models.nectar);
     if (model) candidates.push({ provider, model });
   }
   candidates.push({ provider: fallbackProvider, model: fallbackProvider.models[profile] || fallbackProvider.models.nectar });
