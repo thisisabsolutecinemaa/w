@@ -1,44 +1,56 @@
-# 🐝 Bumblebee AI
+# 🐝 BumbleBee AI
 
-Кастомный ИИ-ассистент с чатом в стиле ChatGPT.
+Кастомный ИИ-ассистент с дружелюбным характером, автоматическим выбором профиля и поддержкой нескольких OpenAI-совместимых API.
 
-- 💬 **Чат** с потоковыми ответами, историей чатов и Markdown
-- ⌨️ **Режим кода**: пишет целые проекты на 1000–10000+ строк. Если ответ упирается в лимит модели, сервер сам просит продолжить (до 10 раз)
-- 📦 **Скачать ZIP**: все файлы из ответа упаковываются в архив одной кнопкой
-- 🎨 **6 тем**: Тёмная, Светлая, Пчела, Полночь, Мята, Роза
-- ✍️ **Свой системный промпт** прямо в настройках сайта
-- 🔒 Необязательный пароль на сайт
-- 📱 Работает на телефоне
+## Профили BumbleBee
 
-## Деплой на Render
+- **Bumblebee N1.5 — Nectar**: повседневные вопросы, объяснения и быстрые ответы.
+- **Bumblebee N2.1 — HoneyComb**: сложные запросы, программирование, анализ и многошаговые задачи.
 
-1. Возьмите бесплатный ключ Gemini: https://aistudio.google.com/apikey → **Create API key**
-2. На https://dashboard.render.com нажмите **New → Web Service** и выберите этот репозиторий
-3. Build Command: `npm install`, Start Command: `npm start`, план **Free**
-4. В разделе **Environment** добавьте:
+Маршрутизатор автоматически выбирает профиль по режиму, содержанию и размеру запроса. При ошибке провайдера до начала ответа сервер пробует следующий доступный API.
 
-| Переменная | Значение |
-|---|---|
-| `API_KEY` | ваш ключ Gemini (обязательно) |
-| `ACCESS_PASSWORD` | пароль на сайт (рекомендуется, иначе вашим ключом сможет пользоваться кто угодно) |
-| `MODEL` | `gemini-2.5-flash` (по умолчанию) или `gemini-2.5-pro` |
-| `SYSTEM_PROMPT` | базовый характер ассистента (необязательно) |
+## Память
 
-## Другая модель
+История чатов и контекст прошлых диалогов хранятся в localStorage браузера. При новом диалоге последние сообщения из других чатов могут передаваться серверу как контекст памяти. Это локальная память конкретного браузера/устройства, не общая облачная память между устройствами. Очистка данных сайта удалит эту историю.
 
-Подходит любой OpenAI-совместимый API. Поменяйте `API_BASE`, `API_KEY` и `MODEL`:
+## API-провайдеры
 
-| Провайдер | API_BASE |
-|---|---|
-| Gemini | `https://generativelanguage.googleapis.com/v1beta/openai` |
-| OpenRouter | `https://openrouter.ai/api/v1` |
-| OpenAI | `https://api.openai.com/v1` |
-| Groq | `https://api.groq.com/openai/v1` |
+Основной провайдер использует существующие переменные `API_KEY`, `API_BASE`, `MODEL`. Если `API_KEY` задан, по умолчанию используется Gemini API.
 
-## Локальный запуск
+Дополнительные OpenAI-совместимые провайдеры включаются только после добавления соответствующего ключа в Render Environment:
 
-```bash
-npm install
-API_KEY=ваш_ключ npm start
-# открыть http://localhost:3000
-```
+| Переменная ключа | Провайдер | Параметры моделей |
+|---|---|---|
+| `OPENROUTER_API_KEY` | OpenRouter | `OPENROUTER_NECTAR_MODEL`, `OPENROUTER_HONEYCOMB_MODEL` |
+| `GROQ_API_KEY` | Groq | `GROQ_NECTAR_MODEL`, `GROQ_HONEYCOMB_MODEL` |
+| `MISTRAL_API_KEY` | Mistral | `MISTRAL_NECTAR_MODEL`, `MISTRAL_HONEYCOMB_MODEL` |
+| `CEREBRAS_API_KEY` | Cerebras | `CEREBRAS_NECTAR_MODEL`, `CEREBRAS_HONEYCOMB_MODEL` |
+| `SAMBANOVA_API_KEY` | SambaNova | `SAMBANOVA_NECTAR_MODEL`, `SAMBANOVA_HONEYCOMB_MODEL` |
+| `TOGETHER_API_KEY` | Together AI | `TOGETHER_NECTAR_MODEL`, `TOGETHER_HONEYCOMB_MODEL` |
+| `FIREWORKS_API_KEY` | Fireworks | `FIREWORKS_NECTAR_MODEL`, `FIREWORKS_HONEYCOMB_MODEL` |
+| `DEEPINFRA_API_KEY` | DeepInfra | `DEEPINFRA_NECTAR_MODEL`, `DEEPINFRA_HONEYCOMB_MODEL` |
+| `NVIDIA_API_KEY` | NVIDIA NIM | `NVIDIA_NECTAR_MODEL`, `NVIDIA_HONEYCOMB_MODEL` |
+| `SILICONFLOW_API_KEY` | SiliconFlow | `SILICONFLOW_NECTAR_MODEL`, `SILICONFLOW_HONEYCOMB_MODEL` |
+
+Для Cloudflare Workers AI укажи `CLOUDFLARE_API_TOKEN`, полный OpenAI-compatible URL в `CLOUDFLARE_API_BASE`, а также `CLOUDFLARE_NECTAR_MODEL` и `CLOUDFLARE_HONEYCOMB_MODEL`.
+
+Идентификаторы моделей у провайдеров меняются. Перед включением провайдера сверяй актуальные model IDs в его документации. Не добавляй API-ключи в GitHub или клиентский код.
+
+## Render
+
+- Build: `npm install`
+- Start: `npm start`
+- Runtime: Node.js 18+
+- Health check: `/healthz`
+- План сервиса остаётся Free.
+
+Без настроенного API-ключа остаётся резервный Pollinations endpoint; доступность и лимиты внешнего сервиса не гарантируются.
+
+## Возможности интерфейса
+
+- Потоковые ответы, история чатов и Markdown
+- Режим кода и упаковка файлов в ZIP
+- Шесть тем оформления
+- Пользовательские системные инструкции
+- Пароль доступа
+- Адаптивная мобильная версия
