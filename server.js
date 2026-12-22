@@ -9,6 +9,7 @@ const ACCESS_PASSWORD = process.env.ACCESS_PASSWORD || "";
 const MAX_TOKENS = Number.parseInt(process.env.MAX_TOKENS || "8192", 10);
 const MAX_CONTINUES = Number.parseInt(process.env.MAX_CONTINUES || "4", 10);
 const ROUTING = process.env.MODEL_ROUTING || "auto";
+const MAX_ROUTED_MODELS = Math.min(100, Math.max(1, Number.parseInt(process.env.MAX_ROUTED_MODELS || "100", 10)));
 
 app.use(express.json({ limit: "20mb" }));
 app.use(express.static(path.join(__dirname, "public")));
@@ -24,6 +25,9 @@ const HONEYCOMB_PROMPT = `
 Ты работаешь в профиле HoneyComb. Для сложных запросов сначала самостоятельно структурируй задачу, проверь ограничения и возможные ошибки, затем дай точный и хорошо организованный результат.
 Не показывай скрытые внутренние рассуждения. Показывай только краткие выводы, обоснования и проверяемые шаги, которые полезны пользователю.
 Если запрос связан с кодом, учитывай совместимость, безопасность, обработку ошибок и способ проверки результата.`;
+
+const HIVEMIND_PROMPT = `
+Ты работаешь в профиле HiveMind. Сильная сторона — идеи, творчество, тексты, сценарии, нестандартные подходы и объяснения. Предлагай несколько качественных направлений, но не усложняй простой запрос.`;
 
 const CODE_PROMPT = `
 РЕЖИМ КОДА. Действуй как опытный инженер. Пиши полные, запускаемые решения без заглушек и пропусков.
@@ -103,12 +107,65 @@ const fallbackProvider = {
   extraHeaders: {}
 };
 
-function chooseProfile(messages, mode) {
+function chooseProfile(messages, mode, requested = "auto") {
+  if (["nectar", "honeycomb", "hivemind"].includes(requested)) return requested;
   if (mode === "code") return "honeycomb";
   const text = messages.map(m => String(m.content || "")).join("\n").toLowerCase();
+  const creative = /(придумай|иде[яи]|сценари|истори|стих|песня|слоган|назван|дизайн|креатив|brainstorm|creative|story|poem)/i.test(text);
   const complex = /(подробн|проанализ|архитектур|сравни|исследован|пошагов|несколько этап|сложн|математ|доказательств|debug|refactor|architecture|algorithm|analy[sz]e|compare|multi.step|reasoning)/i.test(text);
   const longTask = text.length > 1800 || messages.length > 12;
-  return complex || longTask ? "honeycomb" : "nectar";
+  return complex || longTask ? "honeycomb" : creative ? "hivemind" : "nectar";
+}
+
+let freeCatalog = [];
+let freeCatalogUpdated = 0;
+async function refreshFreeCatalog(force = false) {
+  if (!process.env.OPENROUTER_API_KEY) return freeCatalog;
+  if (!force && Date.now() - freeCatalogUpdated < 10 * 60 * 1000) return freeCatalog;
+  try {
+    const response = await fetch("https://openrouter.ai/api/v1/models");
+    if (!response.ok) throw new Error("catalog HTTP " + response.status);
+    const payload = await response.json();
+    freeCatalog = (payload.data || [])
+      .filter(m => {
+        const p = m.pricing || {};
+        const free = Number(p.prompt) === 0 && Number(p.completion) === 0;
+        const modalities = m.architecture && m.architecture.input_modalities || [];
+        const textCapable = !modalities.length || modalities.includes("text");
+        return free && textCapable && m.id && !/embedding|rerank|moderation|tts|transcription|audio/i.test(m.id);
+      })
+      .slice(0, MAX_ROUTED_MODELS)
+      .map(m => ({ id: m.id, name: m.name || m.id, context: m.context_length || null }));
+    freeCatalogUpdated = Date.now();
+  } catch (e) { console.warn("Free model catalog refresh:", e.message); }
+  return freeCatalog;
+}
+
+function scoreModel(model, profile, text) {
+  const id = model.id.toLowerCase();
+  let score = 0;
+  if (profile === "honeycomb" && /(nemotron|glm|intellect|deepseek|qwen|coder|devstral|flint)/.test(id)) score += 8;
+  if (profile === "hivemind" && /(gemma|mistral|llama|qwen|nemotron)/.test(id)) score += 4;
+  if (profile === "nectar" && /(flash|lightning|nano|small|fast)/.test(id)) score += 8;
+  if (/(toolcall|decider|raven|embedding)/.test(id)) score -= 30;
+  if (text.length > 6000 && model.context && model.context > 100000) score += 3;
+  return score;
+}
+
+function orderedCandidates(profile, text) {
+  const candidates = [];
+  const openRouter = providers.find(p => p.name === "OpenRouter");
+  if (openRouter) {
+    const sorted = [...freeCatalog].sort((a, b) => scoreModel(b, profile, text) - scoreModel(a, profile, text));
+    for (const model of sorted.slice(0, MAX_ROUTED_MODELS)) candidates.push({ provider: openRouter, model: model.id });
+  }
+  for (const provider of providers) {
+    if (provider.name === "OpenRouter") continue;
+    const model = provider.models[profile];
+    if (model) candidates.push({ provider, model });
+  }
+  candidates.push({ provider: fallbackProvider, model: fallbackProvider.models[profile] || fallbackProvider.models.nectar });
+  return candidates;
 }
 
 function orderedProviders() {
@@ -180,13 +237,22 @@ app.get("/api/config", (req, res) => {
     routing: ROUTING,
     defaultProfile: "nectar",
     profiles: [
-      { id: "nectar", name: "Bumblebee N1.5", codename: "Nectar", description: "Friendly everyday assistant" },
-      { id: "honeycomb", name: "Bumblebee N2.1", codename: "HoneyComb", description: "Advanced reasoning and coding" }
+      { id: "nectar", name: "BumbleBee N1.5", codename: "Nectar", description: "Повседневный собеседник" },
+      { id: "honeycomb", name: "BumbleBee N2.1", codename: "HoneyComb", description: "Анализ, сложные задачи и код" },
+      { id: "hivemind", name: "BumbleBee N3.0", codename: "HiveMind", description: "Идеи, творчество и тексты" }
     ],
-    providers: [...providers.map(p => p.name), ...(providers.length ? ["Pollinations (fallback)"] : ["Pollinations"])],
+    routedModelLimit: MAX_ROUTED_MODELS,
+    freeModelCount: freeCatalog.length,
+    catalogAvailable: !!process.env.OPENROUTER_API_KEY,
+    providers: providers.map(p => p.name),
     hasKey: providers.length > 0,
     needsPassword: !!ACCESS_PASSWORD
   });
+});
+
+app.get("/api/models", async (req, res) => {
+  const models = await refreshFreeCatalog(true);
+  res.json({ models, count: models.length, limit: MAX_ROUTED_MODELS, source: "OpenRouter free catalog" });
 });
 
 app.post("/api/check", (req, res) => {
@@ -200,7 +266,8 @@ app.post("/api/chat", async (req, res) => {
   const mode = body.mode === "code" ? "code" : "chat";
   const customPrompt = typeof body.customPrompt === "string" ? body.customPrompt.slice(0, 4000) : "";
   const memory = typeof body.memory === "string" ? body.memory.slice(0, 5000) : "";
-  const profile = chooseProfile(messages, mode);
+  const requestedProfile = ["nectar", "honeycomb", "hivemind"].includes(body.profile) ? body.profile : "auto";
+  const profile = chooseProfile(messages, mode, requestedProfile);
 
   let system = PERSONALITY;
   if (profile === "honeycomb") system += "\n\n" + HONEYCOMB_PROMPT;
@@ -220,13 +287,14 @@ app.post("/api/chat", async (req, res) => {
   let aborted = false;
   let sent = false;
   res.on("close", () => { aborted = true; });
-  const candidates = orderedProviders();
+  const taskText = messages.map(m => String(m.content || "")).join("\n");
+  const candidates = orderedCandidates(profile, taskText);
   const errors = [];
 
   try {
-    for (const provider of candidates) {
+    for (const candidate of candidates) {
       if (aborted) break;
-      const model = provider.models[profile];
+      const { provider, model } = candidate;
       if (!model || !provider.base) continue;
       try {
         let conversation = [...convo];
@@ -239,12 +307,12 @@ app.post("/api/chat", async (req, res) => {
           conversation.push({ role: "assistant", content: result.full });
           conversation.push({ role: "user", content: "Продолжи с места остановки, не повторяй уже выданный текст." });
         }
-        if (!aborted) console.log(`BumbleBee: ${profile} via ${provider.name}`);
+        if (!aborted) console.log(`BumbleBee: ${profile} | ${model} | ${provider.name}`);
         break;
       } catch (error) {
         errors.push(error.message);
         if (sent) throw error;
-        console.warn("Provider fallback:", error.message);
+        console.warn("Model route unavailable:", error.message);
       }
     }
     if (!sent && !aborted) throw new Error(errors.length ? errors.join(" | ") : "Нет доступного API-провайдера.");
@@ -255,4 +323,4 @@ app.post("/api/chat", async (req, res) => {
 });
 
 app.get("/healthz", (_req, res) => res.json({ ok: true }));
-app.listen(PORT, () => console.log(`🐝 BumbleBee AI ready on :${PORT}; providers: ${providers.map(p => p.name).join(", ") || "Pollinations"}`));
+app.listen(PORT, async () => { await refreshFreeCatalog(true); console.log(`🐝 BumbleBee AI ready on :${PORT}; free models: ${freeCatalog.length}`); });
