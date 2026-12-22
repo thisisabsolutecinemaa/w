@@ -1,32 +1,32 @@
 # Bumblebee
 
-## Профили
+## Profiles
 
-- **Bumblebee Нектар v1.5** — Everyday conversation, concise helpful answers.
-- **Bumblebee Соты v2.1** — Deep analysis, planning and complex tasks.
-- **Bumblebee Пасека v3.0** — Creativity, stories and ideas.
-- **Bumblebee Прополис v1.0** — Research and factual synthesis.
-- **Bumblebee Воск v1.0** — Programming and debugging.
-- **Bumblebee Пыльца v1.0** — Logic, mathematics and step-by-step solutions.
-- **Bumblebee Матка v1.0** — UI/UX, visual design and frontend.
-- **Bumblebee Мёд v1.0** — Languages, rewriting and communication.
+- **Bumblebee Nectar v1.5** — Everyday conversation, concise helpful answers.
+- **Bumblebee Honeycomb v2.1** — Deep analysis, planning and complex tasks.
+- **Bumblebee Beehive v3.0** — Creativity, stories and ideas.
+- **Bumblebee Propolis v1.0** — Research and factual synthesis.
+- **Bumblebee Beeswax v1.0** — Programming and debugging.
+- **Bumblebee Pollen v1.0** — Logic, mathematics and step-by-step solutions.
+- **Bumblebee Queen v1.0** — UI/UX, visual design and frontend.
+- **Bumblebee Honey v1.0** — Languages, rewriting and communication.
 
-У каждого профиля собственный системный промпт и специализация. Имена и версии отображаются в выборе профиля; внутренние идентификаторы сохранены, чтобы не сбросить сохранённые настройки.
+Each profile has its own system prompt and specialization. Profile IDs remain unchanged to preserve saved settings.
 
-## Каталог моделей
+## Model catalog
 
-Сервер запрашивает публичный каталог бесплатных текстовых моделей и ограничивает маршрутизацию 100 позициями. Доступность конкретной модели зависит от источника и его условий запуска.
+The server requests a public catalog of free text models and limits routing to 100 entries. Actual availability depends on each model source and its access rules.
 
-## Память
+## Memory
 
-История и контекст прошлых чатов сохраняются в localStorage текущего браузера.
+Recent chat context is stored in localStorage in the current browser.
 
-## Запуск
+## Run
 
 - Build: `npm install`
 - Start: `npm start`
 - Health: `/healthz`
-- Каталог: `/api/models`
-- Конфигурация: `/api/config`
+- Models: `/api/models`
+- Config: `/api/config`
 
-Не помещайте секреты в GitHub или клиентский код.
+Never put secrets in GitHub or client-side code.
