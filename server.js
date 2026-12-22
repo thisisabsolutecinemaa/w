@@ -98,7 +98,8 @@ const fallbackProvider = {
   name: "Pollinations",
   base: "https://text.pollinations.ai/openai",
   key: "",
-  models: { nectar: "openai", honeycomb: "openai" },
+  // Explicit catalog ID avoids the legacy "openai" alias resolving to a removed :classic model.
+  models: { nectar: "openai/gpt-6-luna", honeycomb: "openai/gpt-6-luna" },
   extraHeaders: {}
 };
 
